@@ -2,17 +2,17 @@
   'use strict';
 
   const C = window.CONFIG || {};
-  const DEMO = !C.API_URL;
+  const DEMO = !C.API_URL || new URLSearchParams(location.search).has('demo');
   const $app = document.getElementById('app');
   const $toast = document.getElementById('toast');
 
   const FILTROS_BASE = {
     estado: 'activas', visitada: 'todas', barrio: 'todas', credito: 'todas',
-    min_teo: 0, min_dani: 0, min_estado: 0, min_ubic: 0, orden: 'recientes'
+    min_teo: 0, min_dani: 0, min_estado: 0, min_accesos: 0, min_entorno: 0, orden: 'recientes'
   };
 
   const S = {
-    casas: [], comentarios: [], yo: null, usuarios: [],
+    casas: [], comentarios: [], visitas: [], yo: null, usuarios: [],
     cargado: false, vista: '', ultimaCarga: 0,
     filtros: Object.assign({}, FILTROS_BASE, leerJSON('casas_filtros', {}))
   };
@@ -44,6 +44,10 @@
     const cats = catsDe(c);
     return `${cats.map(t => `<span class="tag no">${esc(t)}</span>`).join(' ')}${c.motivo_descarte ? `<div>${esc(c.motivo_descarte)}</div>` : ''}`;
   }
+  const fmtVisita = iso => new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const visitasDe = id => S.visitas.filter(v => v.casa_id === id).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const proximaVisita = id => visitasDe(id).find(v => new Date(v.fecha) >= new Date(Date.now() - 3 * 3600000));
+  const ICONO_EDITAR = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.8 2.8L12 14.6 8.5 15.5l.9-3.5z"/></svg>';
   const usuarios = () => S.usuarios.length ? S.usuarios : [{ nombre: 'Teo', clave: 'teo' }, { nombre: 'Dani', clave: 'dani' }];
 
   function toast(msg, malo) {
@@ -60,7 +64,7 @@
   }
 
   function guardarCache() {
-    localStorage.setItem('casas_cache', JSON.stringify({ casas: S.casas, comentarios: S.comentarios, yo: S.yo, usuarios: S.usuarios }));
+    localStorage.setItem('casas_cache', JSON.stringify({ casas: S.casas, comentarios: S.comentarios, visitas: S.visitas, yo: S.yo, usuarios: S.usuarios }));
   }
 
   /* ---------- Sesión con Google ---------- */
@@ -134,18 +138,24 @@
   function demoApi(action, p) {
     const db = leerJSON('casas_demo', null) || {
       casas: [
-        { id: 'demo1', nombre: 'Casa de ejemplo con pileta', foto_id: '', links: 'https://www.zonaprop.com.ar\nhttps://www.argenprop.com', contacto_nombre: 'Inmobiliaria de ejemplo', contacto_whatsapp: '11 2345 6789', precio_usd: 185000, apta_credito: true, ubicacion: 'Robles del Monarca, Pilar', terreno_m2: 900, pileta: true, habitaciones: 3, luz: true, gas: true, agua: true, cloacas: false, internet: true, descartada: false, motivo_descarte: '', visitada: true, en_barrio: true, estrellas_teo: 4, estrellas_dani: 5, consenso_estado: 4, consenso_ubicacion: 5, creada: new Date(Date.now() - 86400000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Dani' },
-        { id: 'demo2', nombre: 'Casa de ejemplo descartada', foto_id: '', links: '', precio_usd: 140000, apta_credito: false, ubicacion: 'Del Viso', terreno_m2: 600, pileta: false, habitaciones: 2, luz: true, gas: false, agua: true, cloacas: false, internet: false, descartada: true, categorias_descarte: 'No es apta crédito; No cumple nuestras necesidades', motivo_descarte: 'El banco no la toma y además el terreno es chico', visitada: false, en_barrio: false, estrellas_teo: 2, estrellas_dani: null, consenso_estado: null, consenso_ubicacion: 2, creada: new Date(Date.now() - 172800000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Teo' }
+        { id: 'demo1', nombre: 'Casa de ejemplo con pileta', foto_id: '', links: 'https://www.zonaprop.com.ar\nhttps://www.argenprop.com', contacto_nombre: 'Inmobiliaria de ejemplo', contacto_whatsapp: '11 2345 6789', precio_usd: 185000, apta_credito: true, ubicacion: 'Robles del Monarca, Pilar', terreno_m2: 900, pileta: true, habitaciones: 3, luz: true, gas: true, agua: true, cloacas: false, internet: true, descartada: false, motivo_descarte: '', visitada: true, en_barrio: true, estrellas_teo: 4, estrellas_dani: 5, consenso_estado: 4, consenso_accesos: 4, consenso_entorno: 5, creada: new Date(Date.now() - 86400000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Dani' },
+        { id: 'demo2', nombre: 'Casa de ejemplo descartada', foto_id: '', links: '', precio_usd: 140000, apta_credito: false, ubicacion: 'Del Viso', terreno_m2: 600, pileta: false, habitaciones: 2, luz: true, gas: false, agua: true, cloacas: false, internet: false, descartada: true, categorias_descarte: 'No es apta crédito; No cumple nuestras necesidades', motivo_descarte: 'El banco no la toma y además el terreno es chico', visitada: false, en_barrio: false, estrellas_teo: 2, estrellas_dani: null, consenso_estado: null, consenso_accesos: 2, consenso_entorno: 3, creada: new Date(Date.now() - 172800000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Teo' }
       ],
-      comentarios: [{ id: 'c1', casa_id: 'demo1', fecha: new Date().toISOString(), autor: 'Dani', texto: 'Me encantó el jardín 🌳' }]
+      comentarios: [
+        { id: 'c1', casa_id: 'demo1', fecha: new Date().toISOString(), autor: 'Dani', texto: 'Me encantó el jardín 🌳', tipo: 'comentario' },
+        { id: 'c2', casa_id: 'demo1', fecha: new Date().toISOString(), autor: 'Dani', texto: 'Jardín enorme', tipo: 'pro' },
+        { id: 'c3', casa_id: 'demo1', fecha: new Date().toISOString(), autor: 'Teo', texto: 'Humedad en el techo del living', tipo: 'contra' }
+      ],
+      visitas: [{ id: 'v1', casa_id: 'demo1', fecha: new Date(new Date().setHours(10, 0, 0, 0) + 2 * 86400000).toISOString(), nota: 'Con la inmobiliaria', creada_por: 'Teo' }]
     };
+    db.visitas = db.visitas || [];
     const clave = localStorage.getItem('casas_demo_user') || 'teo';
     const yo = clave === 'dani' ? { nombre: 'Dani', clave: 'dani', email: 'demo' } : { nombre: 'Teo', clave: 'teo', email: 'demo' };
     const guardar = () => localStorage.setItem('casas_demo', JSON.stringify(db));
     const ahora = new Date().toISOString();
     let out;
     switch (action) {
-      case 'list': out = { casas: db.casas, comentarios: db.comentarios, yo, usuarios: [{ nombre: 'Teo', clave: 'teo' }, { nombre: 'Dani', clave: 'dani' }] }; break;
+      case 'list': out = { casas: db.casas, comentarios: db.comentarios, visitas: db.visitas, yo, usuarios: [{ nombre: 'Teo', clave: 'teo' }, { nombre: 'Dani', clave: 'dani' }] }; break;
       case 'saveHouse': {
         const h = Object.assign({}, p.house);
         Object.keys(h).forEach(k => { if (k.startsWith('estrellas_') && k !== 'estrellas_' + yo.clave) delete h[k]; });
@@ -155,7 +165,9 @@
         Object.assign(c, h, { id: c.id, actualizada: ahora, actualizada_por: yo.nombre });
         out = c; break;
       }
-      case 'addComment': out = { id: Math.random().toString(36).slice(2, 10), casa_id: p.casa_id, fecha: ahora, autor: yo.nombre, texto: p.texto }; db.comentarios.push(out); break;
+      case 'addComment': out = { id: Math.random().toString(36).slice(2, 10), casa_id: p.casa_id, fecha: ahora, autor: yo.nombre, texto: p.texto, tipo: p.tipo || 'comentario' }; db.comentarios.push(out); break;
+      case 'addVisit': out = { id: Math.random().toString(36).slice(2, 10), casa_id: p.casa_id, fecha: new Date(p.fecha).toISOString(), nota: p.nota || '', creada_por: yo.nombre }; db.visitas.push(out); break;
+      case 'deleteVisit': db.visitas = db.visitas.filter(v => v.id !== p.id); out = { id: p.id }; break;
       case 'deleteComment': db.comentarios = db.comentarios.filter(c => c.id !== p.id); out = { id: p.id }; break;
       case 'uploadPhoto': out = { foto_id: 'data:image/jpeg;base64,' + p.base64 }; break;
     }
@@ -173,7 +185,7 @@
     }
     try {
       const d = await api('list');
-      Object.assign(S, { casas: d.casas, comentarios: d.comentarios, yo: d.yo, usuarios: d.usuarios, cargado: true, ultimaCarga: Date.now() });
+      Object.assign(S, { casas: d.casas, comentarios: d.comentarios, visitas: d.visitas || [], yo: d.yo, usuarios: d.usuarios, cargado: true, ultimaCarga: Date.now() });
       guardarCache();
       refrescarVista();
     } catch (e) {
@@ -228,24 +240,26 @@
       (f.estado === 'todas' || (f.estado === 'descartadas' ? c.descartada : !c.descartada)) &&
       tri(f.visitada, 'visitada', c) && tri(f.barrio, 'en_barrio', c) && tri(f.credito, 'apta_credito', c) &&
       (num(c.estrellas_teo) || 0) >= f.min_teo && (num(c.estrellas_dani) || 0) >= f.min_dani &&
-      (num(c.consenso_estado) || 0) >= f.min_estado && (num(c.consenso_ubicacion) || 0) >= f.min_ubic
+      (num(c.consenso_estado) || 0) >= f.min_estado && (num(c.consenso_accesos) || 0) >= f.min_accesos && (num(c.consenso_entorno) || 0) >= f.min_entorno
     );
     const desc = campo => (a, b) => (num(b[campo]) ?? -1) - (num(a[campo]) ?? -1);
     const orden = {
       recientes: (a, b) => String(b.creada).localeCompare(String(a.creada)),
       precio_asc: (a, b) => (num(a.precio_usd) ?? Infinity) - (num(b.precio_usd) ?? Infinity),
       precio_desc: desc('precio_usd'),
-      consenso: (a, b) => ((num(b.consenso_estado) || 0) + (num(b.consenso_ubicacion) || 0)) - ((num(a.consenso_estado) || 0) + (num(a.consenso_ubicacion) || 0)),
+      consenso: (a, b) => consensoTotal(b) - consensoTotal(a),
       estrellas_teo: desc('estrellas_teo'),
       estrellas_dani: desc('estrellas_dani')
     }[f.orden] || (() => 0);
     return lista.sort(orden);
   }
 
+  const consensoTotal = c => ['consenso_estado', 'consenso_accesos', 'consenso_entorno'].reduce((t, k) => t + (num(c[k]) || 0), 0);
+
   function filtrosActivos() {
     const f = S.filtros;
     return ['visitada', 'barrio', 'credito'].filter(k => f[k] !== 'todas').length +
-      ['min_teo', 'min_dani', 'min_estado', 'min_ubic'].filter(k => f[k] > 0).length;
+      ['min_teo', 'min_dani', 'min_estado', 'min_accesos', 'min_entorno'].filter(k => f[k] > 0).length;
   }
 
   const ORDENES = { recientes: 'Más recientes', precio_asc: 'Precio ↑', precio_desc: 'Precio ↓', consenso: 'Consenso', estrellas_teo: '⭐ Teo', estrellas_dani: '⭐ Dani' };
@@ -295,7 +309,8 @@
       c.pileta ? '🏊 Pileta' : ''
     ].filter(Boolean).map(t => `<span>${t}</span>`).join('');
     const puntajes = usuarios().map(u => `<span>⭐ ${esc(u.nombre)} <b>${num(c['estrellas_' + u.clave]) ?? '–'}</b></span>`).join('') +
-      `<span>Estado <b>${num(c.consenso_estado) ?? '–'}</b></span><span>Ubic. <b>${num(c.consenso_ubicacion) ?? '–'}</b></span>`;
+      `<span>Estado <b>${num(c.consenso_estado) ?? '–'}</b></span><span>Accesos <b>${num(c.consenso_accesos) ?? '–'}</b></span><span>Entorno <b>${num(c.consenso_entorno) ?? '–'}</b></span>`;
+    const prox = proximaVisita(c.id);
     return `
       <button class="card ${c.descartada ? 'off' : ''}" data-go="#/casa/${esc(c.id)}">
         <div class="photo" ${foto ? `style="background-image:url('${esc(foto)}')"` : ''}>
@@ -312,6 +327,7 @@
           <h3>${esc(c.nombre || 'Sin nombre')}</h3>
           <div class="loc">${c.ubicacion ? '📍 ' + esc(c.ubicacion) : '&nbsp;'}</div>
           ${facts ? `<div class="facts">${facts}</div>` : ''}
+          ${prox ? `<div class="next-visit">📅 Visita: ${fmtVisita(prox.fecha)}</div>` : ''}
           <div class="scores">${puntajes}</div>
           ${c.descartada ? `<div class="discard-note"><b>🗑 Por qué la descartamos</b>${motivoHtml(c)}</div>` : ''}
         </div>
@@ -330,7 +346,8 @@
       <div class="frow"><span>🏦 Apta crédito</span>${tri3('credito')}</div>
       ${usuarios().map(u => `<div class="frow"><span>⭐ ${esc(u.nombre)}</span>${mins('min_' + u.clave)}</div>`).join('')}
       <div class="frow"><span>🏠 Estado</span>${mins('min_estado')}</div>
-      <div class="frow"><span>🗺️ Ubicación</span>${mins('min_ubic')}</div>
+      <div class="frow"><span>🛣️ Accesos</span>${mins('min_accesos')}</div>
+      <div class="frow"><span>🏘️ Entorno</span>${mins('min_entorno')}</div>
       <div class="actions"><button class="btn grow" data-act="limpiar-filtros">Limpiar</button><button class="btn primary grow" data-act="cerrar-hoja">Listo</button></div>`);
   }
 
@@ -373,13 +390,36 @@
     const sino = v => v ? 'Sí' : 'No';
     const servicios = [['luz', 'Luz'], ['gas', 'Gas'], ['agua', 'Agua'], ['cloacas', 'Cloacas'], ['internet', 'Internet']]
       .map(([k, t]) => `<span class="tag ${c[k] ? 'ok' : 'no'}">${c[k] ? '✓' : '✗'} ${t}</span>`).join('');
-    const coms = S.comentarios.filter(x => x.casa_id === id).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const notas = S.comentarios.filter(x => x.casa_id === id).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const coms = notas.filter(x => !x.tipo || x.tipo === 'comentario');
     const links = linksDe(c);
+    const mio = m => S.yo && m.autor === S.yo.nombre;
+    const ahora = Date.now() - 3 * 3600000;
+
+    const columnaPC = (tipo, titulo) => {
+      const items = notas.filter(x => x.tipo === tipo);
+      return `
+        <div class="pc-col ${tipo}">
+          <div class="pc-head"><b>${titulo}</b><button class="mini" data-act="nota-abrir" data-v="${tipo}" aria-label="Agregar">+</button></div>
+          <ul>${items.map(m => `<li><span>${esc(m.texto)} <small>${esc(m.autor)}</small></span>${mio(m) ? `<button class="x" data-act="borrar-com" data-id="${esc(m.id)}" aria-label="Borrar">×</button>` : ''}</li>`).join('')}</ul>
+          ${items.length ? '' : '<div class="none">Nada todavía</div>'}
+          <div class="pc-add" id="add-${tipo}" hidden>
+            <input id="txt-${tipo}" data-enter placeholder="${tipo === 'pro' ? 'Algo a favor…' : 'Algo en contra…'}">
+            <button class="btn primary" data-act="nota-guardar" data-v="${tipo}">OK</button>
+          </div>
+        </div>`;
+    };
+
+    const visitas = visitasDe(id);
 
     $app.innerHTML = `
-      ${barraSuperior('Casa', '<button class="icon-btn" data-go="#/" aria-label="Volver">←</button>', `<button class="icon-btn" data-go="#/editar/${esc(id)}" aria-label="Editar">✏️</button>`)}
+      ${barraSuperior('Casa', '<button class="icon-btn" data-go="#/" aria-label="Volver">←</button>', `<button class="icon-btn" data-go="#/editar/${esc(id)}" aria-label="Editar">${ICONO_EDITAR}</button>`)}
       <main class="wrap detail">
-        <div class="photo" ${foto ? `style="background-image:url('${esc(foto)}')"` : ''}>${foto ? '' : '<div class="ph">🏡</div>'}</div>
+       <div class="d-grid">
+        <div class="d-photo">
+          <div class="photo" ${foto ? `style="background-image:url('${esc(foto)}')"` : ''}>${foto ? '' : '<div class="ph">🏡</div>'}</div>
+        </div>
+        <div class="d-main">
         <h2>${esc(c.nombre || 'Sin nombre')}</h2>
         <div class="price-big">${fmtUSD(c.precio_usd) || 'Sin precio'}</div>
         ${c.ubicacion ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.ubicacion)}" target="_blank" rel="noopener">📍 ${esc(c.ubicacion)}</a>` : ''}
@@ -392,15 +432,6 @@
             : '<button class="btn grow danger" data-act="descartar">🗑 Descartar</button>'}
         </div>
 
-        <div class="section"><h4>Puntajes</h4>
-          ${usuarios().map(u => {
-            const mia = S.yo && S.yo.clave === u.clave;
-            return `<div class="rate"><div class="lbl">⭐ ${esc(u.nombre)}${mia ? '<small>Tus estrellas</small>' : ''}</div>${selectorEstrellas('estrellas_' + u.clave, c['estrellas_' + u.clave], mia)}</div>`;
-          }).join('')}
-          <div class="rate"><div class="lbl">🏠 Estado general<small>Consenso</small></div>${selectorEstrellas('consenso_estado', c.consenso_estado, true)}</div>
-          <div class="rate"><div class="lbl">🗺️ Ubicación<small>Consenso</small></div>${selectorEstrellas('consenso_ubicacion', c.consenso_ubicacion, true)}</div>
-        </div>
-
         <div class="section"><h4>Datos</h4>
           <div class="kv">
             <div><span>Apta crédito</span><b>${sino(c.apta_credito)}</b></div>
@@ -409,9 +440,35 @@
             <div><span>Habitaciones</span><b>${fmtNum(c.habitaciones)}</b></div>
             <div><span>Pileta</span><b>${sino(c.pileta)}</b></div>
           </div>
+          <div class="services" style="margin-top:12px">${servicios}</div>
         </div>
 
-        <div class="section"><h4>Servicios</h4><div class="services">${servicios}</div></div>
+        <div class="section"><h4>Puntajes</h4>
+          ${usuarios().map(u => {
+            const mia = S.yo && S.yo.clave === u.clave;
+            return `<div class="rate"><div class="lbl">⭐ ${esc(u.nombre)}${mia ? '<small>Tus estrellas</small>' : ''}</div>${selectorEstrellas('estrellas_' + u.clave, c['estrellas_' + u.clave], mia)}</div>`;
+          }).join('')}
+          <div class="rate"><div class="lbl">🏠 Estado general<small>Consenso</small></div>${selectorEstrellas('consenso_estado', c.consenso_estado, true)}</div>
+          <div class="rate"><div class="lbl">🛣️ Accesos<small>Panamericana, Ruta 8…</small></div>${selectorEstrellas('consenso_accesos', c.consenso_accesos, true)}</div>
+          <div class="rate"><div class="lbl">🏘️ Entorno<small>Seguridad, ruido, escuelas…</small></div>${selectorEstrellas('consenso_entorno', c.consenso_entorno, true)}</div>
+        </div>
+
+        <div class="section"><h4>Pros y contras</h4>
+          <div class="pc">${columnaPC('pro', '👍 Pros')}${columnaPC('contra', '👎 Contras')}</div>
+        </div>
+
+        <div class="section"><h4>Visitas <button class="mini" data-act="visita-abrir">+ Agregar</button></h4>
+          ${visitas.map(v => `
+            <div class="visit ${new Date(v.fecha) < ahora ? 'past' : ''}">
+              <div><b>📅 ${fmtVisita(v.fecha)}</b>${v.nota ? `<span>${esc(v.nota)}</span>` : ''}</div>
+              <button class="x" data-act="borrar-visita" data-id="${esc(v.id)}" aria-label="Borrar">×</button>
+            </div>`).join('') || '<div class="none">Sin visitas agendadas</div>'}
+          <div class="visit-add" id="add-visita" hidden>
+            <input type="datetime-local" id="v-fecha">
+            <input id="v-nota" data-enter placeholder="Nota (opcional)">
+            <button class="btn primary" data-act="visita-guardar">Guardar</button>
+          </div>
+        </div>
 
         ${c.contacto_nombre || c.contacto_whatsapp ? `
         <div class="section"><h4>Contacto</h4>
@@ -429,7 +486,7 @@
           ${coms.map(m => `
             <div class="comment">
               <div class="meta"><span><b>${esc(m.autor)}</b> · ${fmtFecha(m.fecha)}</span>
-                ${S.yo && m.autor === S.yo.nombre ? `<button data-act="borrar-com" data-id="${esc(m.id)}">borrar</button>` : ''}</div>
+                ${mio(m) ? `<button data-act="borrar-com" data-id="${esc(m.id)}">borrar</button>` : ''}</div>
               <p>${esc(m.texto)}</p>
             </div>`).join('') || '<span style="color:var(--muted)">Sin comentarios todavía</span>'}
           <div class="addc">
@@ -441,6 +498,8 @@
         <p style="color:var(--muted);font-size:12px;text-align:center;margin-top:16px">
           Alta ${fmtFecha(c.creada)}${c.actualizada ? ` · Última edición: ${esc(c.actualizada_por || '')} ${fmtFecha(c.actualizada)}` : ''}
         </p>
+        </div>
+       </div>
       </main>`;
   }
 
@@ -649,8 +708,55 @@
         } catch (err) { el.disabled = false; toast('No se guardó: ' + err.message, true); }
         break;
       }
+      case 'nota-abrir': {
+        const box = document.getElementById('add-' + v);
+        box.hidden = !box.hidden;
+        if (!box.hidden) document.getElementById('txt-' + v).focus();
+        break;
+      }
+      case 'nota-guardar': {
+        const inp = document.getElementById('txt-' + v);
+        const texto = inp.value.trim();
+        if (!texto) return;
+        el.disabled = true;
+        try {
+          S.comentarios.push(await api('addComment', { casa_id: casaId, texto, tipo: v }));
+          guardarCache();
+          inp.value = '';
+          ruta();
+          document.getElementById('add-' + v).hidden = false;
+          document.getElementById('txt-' + v).focus();
+        } catch (err) { el.disabled = false; toast('No se guardó: ' + err.message, true); }
+        break;
+      }
+      case 'visita-abrir': {
+        const box = document.getElementById('add-visita');
+        box.hidden = !box.hidden;
+        if (!box.hidden) document.getElementById('v-fecha').focus();
+        break;
+      }
+      case 'visita-guardar': {
+        const f = document.getElementById('v-fecha').value;
+        if (!f) { toast('Elegí fecha y hora', true); return; }
+        el.disabled = true;
+        try {
+          S.visitas.push(await api('addVisit', { casa_id: casaId, fecha: new Date(f).toISOString(), nota: document.getElementById('v-nota').value.trim() }));
+          guardarCache();
+          ruta();
+        } catch (err) { el.disabled = false; toast('No se guardó: ' + err.message, true); }
+        break;
+      }
+      case 'borrar-visita':
+        if (!confirm('¿Borrar esta visita?')) return;
+        try {
+          await api('deleteVisit', { id });
+          S.visitas = S.visitas.filter(x => x.id !== id);
+          guardarCache();
+          ruta();
+        } catch (err) { toast('No se borró: ' + err.message, true); }
+        break;
       case 'borrar-com':
-        if (!confirm('¿Borrar este comentario?')) return;
+        if (!confirm('¿Borrar?')) return;
         try {
           await api('deleteComment', { id });
           S.comentarios = S.comentarios.filter(x => x.id !== id);
@@ -672,6 +778,10 @@
 
   $app.addEventListener('click', manejarClick);
   $app.addEventListener('change', manejarCambio);
+  // Enter en los campos rápidos (pros, contras, nota de visita) equivale a tocar su botón
+  $app.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('input[data-enter]')) { e.preventDefault(); e.target.parentElement.querySelector('button').click(); }
+  });
 
   /* ---------- Inicio ---------- */
 

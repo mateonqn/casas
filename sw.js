@@ -1,5 +1,5 @@
 // Cachea la app para que abra rápido y sin conexión. Los datos van siempre a la red.
-const VERSION = 'casas-v2';
+const VERSION = 'casas-v3';
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
