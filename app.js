@@ -7,7 +7,7 @@
   const $toast = document.getElementById('toast');
 
   const FILTROS_BASE = {
-    estado: 'activas', visitada: 'todas', barrio: 'todas', credito: 'todas',
+    estado: 'activas', barrio: 'todas', credito: 'todas',
     min_teo: 0, min_dani: 0, min_estado: 0, min_accesos: 0, min_entorno: 0, orden: 'recientes'
   };
 
@@ -16,6 +16,7 @@
     cargado: false, vista: '', ultimaCarga: 0,
     filtros: Object.assign({}, FILTROS_BASE, leerJSON('casas_filtros', {}))
   };
+  if (!['activas', 'visitadas', 'todas'].includes(S.filtros.estado)) S.filtros.estado = 'activas';
   let token = localStorage.getItem('casas_token');
   let fotoPendiente = null;
 
@@ -25,6 +26,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = n => (n === null || n === undefined || n === '') ? null : Number(n);
   const fmtNum = n => num(n) === null ? '–' : Number(n).toLocaleString('es-AR');
+  const fmtARS = n => num(n) === null ? '' : '$ ' + Number(n).toLocaleString('es-AR');
   const fmtUSD = n => num(n) === null ? '' : 'US$ ' + Number(n).toLocaleString('es-AR');
   const fmtFecha = iso => iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   const linksDe = c => String(c.links || '').split(/\s*\n\s*/).filter(Boolean);
@@ -138,7 +140,7 @@
   function demoApi(action, p) {
     const db = leerJSON('casas_demo', null) || {
       casas: [
-        { id: 'demo1', nombre: 'Casa de ejemplo con pileta', foto_id: '', links: 'https://www.zonaprop.com.ar\nhttps://www.argenprop.com', contacto_nombre: 'Inmobiliaria de ejemplo', contacto_whatsapp: '11 2345 6789', precio_usd: 185000, apta_credito: true, ubicacion: 'Robles del Monarca, Pilar', terreno_m2: 900, pileta: true, habitaciones: 3, luz: true, gas: true, agua: true, cloacas: false, internet: true, descartada: false, motivo_descarte: '', visitada: true, en_barrio: true, estrellas_teo: 4, estrellas_dani: 5, consenso_estado: 4, consenso_accesos: 4, consenso_entorno: 5, creada: new Date(Date.now() - 86400000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Dani' },
+        { id: 'demo1', nombre: 'Casa de ejemplo con pileta', foto_id: '', links: 'https://www.zonaprop.com.ar\nhttps://www.argenprop.com', contacto_nombre: 'Inmobiliaria de ejemplo', contacto_whatsapp: '11 2345 6789', precio_usd: 185000, apta_credito: true, ubicacion: 'Robles del Monarca, Pilar', terreno_m2: 900, pileta: true, expensas: true, expensas_ars: 95000, habitaciones: 3, luz: true, gas: true, agua: true, cloacas: false, internet: true, descartada: false, motivo_descarte: '', visitada: true, en_barrio: true, estrellas_teo: 4, estrellas_dani: 5, consenso_estado: 4, consenso_accesos: 4, consenso_entorno: 5, creada: new Date(Date.now() - 86400000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Dani' },
         { id: 'demo2', nombre: 'Casa de ejemplo descartada', foto_id: '', links: '', precio_usd: 140000, apta_credito: false, ubicacion: 'Del Viso', terreno_m2: 600, pileta: false, habitaciones: 2, luz: true, gas: false, agua: true, cloacas: false, internet: false, descartada: true, categorias_descarte: 'No es apta crédito; No cumple nuestras necesidades', motivo_descarte: 'El banco no la toma y además el terreno es chico', visitada: false, en_barrio: false, estrellas_teo: 2, estrellas_dani: null, consenso_estado: null, consenso_accesos: 2, consenso_entorno: 3, creada: new Date(Date.now() - 172800000).toISOString(), actualizada: new Date().toISOString(), actualizada_por: 'Teo' }
       ],
       comentarios: [
@@ -237,8 +239,9 @@
   function filtrar() {
     const f = S.filtros;
     const lista = S.casas.filter(c =>
-      (f.estado === 'todas' || (f.estado === 'descartadas' ? c.descartada : !c.descartada)) &&
-      tri(f.visitada, 'visitada', c) && tri(f.barrio, 'en_barrio', c) && tri(f.credito, 'apta_credito', c) &&
+      // Activas: sin visitar · Visitadas: ya vistas · Todas: incluye las descartadas
+      (f.estado === 'todas' || (!c.descartada && (f.estado === 'visitadas' ? c.visitada : !c.visitada))) &&
+      tri(f.barrio, 'en_barrio', c) && tri(f.credito, 'apta_credito', c) &&
       (num(c.estrellas_teo) || 0) >= f.min_teo && (num(c.estrellas_dani) || 0) >= f.min_dani &&
       (num(c.consenso_estado) || 0) >= f.min_estado && (num(c.consenso_accesos) || 0) >= f.min_accesos && (num(c.consenso_entorno) || 0) >= f.min_entorno
     );
@@ -258,7 +261,7 @@
 
   function filtrosActivos() {
     const f = S.filtros;
-    return ['visitada', 'barrio', 'credito'].filter(k => f[k] !== 'todas').length +
+    return ['barrio', 'credito'].filter(k => f[k] !== 'todas').length +
       ['min_teo', 'min_dani', 'min_estado', 'min_accesos', 'min_entorno'].filter(k => f[k] > 0).length;
   }
 
@@ -287,7 +290,7 @@
         ${DEMO ? '' : '<button class="icon-btn" data-act="salir" title="Salir">⎋</button>'}`)}
       <main class="wrap">
         <div class="bar">
-          <div class="seg">${seg('estado', 'activas', 'Activas')}${seg('estado', 'descartadas', 'Descartadas')}${seg('estado', 'todas', 'Todas')}</div>
+          <div class="seg">${seg('estado', 'activas', 'Activas')}${seg('estado', 'visitadas', 'Visitadas')}${seg('estado', 'todas', 'Todas')}</div>
           <button class="chip ${n ? 'on' : ''}" data-act="abrir-filtros">⚙️ Filtros${n ? ` (${n})` : ''}</button>
         </div>
         <div class="count"><span>${lista.length} ${lista.length === 1 ? 'casa' : 'casas'}</span>
@@ -320,7 +323,7 @@
             ${c.descartada ? '<span class="tag no">Descartada</span>' : ''}
             ${c.apta_credito ? '<span class="tag ok">Apta crédito</span>' : ''}
             ${c.visitada ? '<span class="tag">👀 Visitada</span>' : ''}
-            ${c.en_barrio ? '<span class="tag warn">📍 Barrio</span>' : ''}
+            ${c.en_barrio ? '<span class="tag warn">📍 Robles</span>' : ''}
           </div>
         </div>
         <div class="body">
@@ -341,8 +344,7 @@
     const mins = k => seg(k, [[0, '–'], [1, '1+'], [2, '2+'], [3, '3+'], [4, '4+'], [5, '5']]);
     abrirHoja(`
       <h3>Filtros</h3>
-      <div class="frow"><span>👀 Visitada</span>${tri3('visitada')}</div>
-      <div class="frow"><span>📍 En el barrio</span>${tri3('barrio')}</div>
+      <div class="frow"><span>📍 En Robles</span>${tri3('barrio')}</div>
       <div class="frow"><span>🏦 Apta crédito</span>${tri3('credito')}</div>
       ${usuarios().map(u => `<div class="frow"><span>⭐ ${esc(u.nombre)}</span>${mins('min_' + u.clave)}</div>`).join('')}
       <div class="frow"><span>🏠 Estado</span>${mins('min_estado')}</div>
@@ -435,10 +437,11 @@
         <div class="section"><h4>Datos</h4>
           <div class="kv">
             <div><span>Apta crédito</span><b>${sino(c.apta_credito)}</b></div>
-            <div><span>En el barrio</span><b>${sino(c.en_barrio)}</b></div>
+            <div><span>En Robles</span><b>${sino(c.en_barrio)}</b></div>
             <div><span>Terreno</span><b>${num(c.terreno_m2) !== null ? fmtNum(c.terreno_m2) + ' m²' : '–'}</b></div>
             <div><span>Habitaciones</span><b>${fmtNum(c.habitaciones)}</b></div>
             <div><span>Pileta</span><b>${sino(c.pileta)}</b></div>
+            <div><span>Expensas</span><b>${c.expensas ? (fmtARS(c.expensas_ars) || 'Sí') : 'No'}</b></div>
           </div>
           <div class="services" style="margin-top:12px">${servicios}</div>
         </div>
@@ -567,8 +570,9 @@
             <label class="f">Habitaciones<input name="habitaciones" type="number" inputmode="numeric" min="0" value="${v('habitaciones')}"></label>
             <label class="f">Ubicación<input name="ubicacion" value="${v('ubicacion')}" placeholder="Barrio, calle…"></label>
           </div>
+          <label class="f">Expensas ($ ARS por mes)<input name="expensas_ars" type="number" inputmode="numeric" min="0" value="${v('expensas_ars')}"></label>
           <div class="toggles">
-            ${tog('apta_credito', '🏦 Apta crédito')}${tog('pileta', '🏊 Pileta')}${tog('en_barrio', '📍 En el barrio')}${tog('visitada', '👀 Visitada')}
+            ${tog('expensas', '🧾 Expensas')}${tog('apta_credito', '🏦 Apta crédito')}${tog('pileta', '🏊 Pileta')}${tog('en_barrio', '📍 En Robles')}${tog('visitada', '👀 Visitada')}
           </div>
           <div class="subtitle">Servicios</div>
           <div class="toggles">
@@ -623,9 +627,10 @@
     const casa = { id: id || undefined };
     ['nombre', 'ubicacion', 'motivo_descarte', 'contacto_nombre', 'contacto_whatsapp'].forEach(k => { casa[k] = String(fd.get(k) || '').trim(); });
     casa.categorias_descarte = fd.getAll('categoria').join('; ');
-    ['precio_usd', 'terreno_m2', 'habitaciones'].forEach(k => { const x = String(fd.get(k) || '').trim(); casa[k] = x === '' ? null : Number(x); });
+    ['precio_usd', 'terreno_m2', 'habitaciones', 'expensas_ars'].forEach(k => { const x = String(fd.get(k) || '').trim(); casa[k] = x === '' ? null : Number(x); });
     casa.links = String(fd.get('links') || '').split('\n').map(s => s.trim()).filter(Boolean);
-    ['apta_credito', 'pileta', 'en_barrio', 'visitada', 'luz', 'gas', 'agua', 'cloacas', 'internet', 'descartada'].forEach(k => { casa[k] = fd.get(k) === 'on'; });
+    ['expensas', 'apta_credito', 'pileta', 'en_barrio', 'visitada', 'luz', 'gas', 'agua', 'cloacas', 'internet', 'descartada'].forEach(k => { casa[k] = fd.get(k) === 'on'; });
+    if (casa.expensas_ars > 0) casa.expensas = true;
     if (!casa.nombre) { toast('Poné un nombre', true); return; }
     if (casa.descartada && !casa.motivo_descarte) { toast('Escribí por qué la descartamos', true); form.motivo_descarte.focus(); return; }
     if (!casa.descartada) { casa.motivo_descarte = ''; casa.categorias_descarte = ''; }
